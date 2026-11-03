@@ -1,0 +1,24 @@
+# Geheimnisse: API Keys und persönliche Kontaktdaten
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Virtuelle Umgebung
+.venv/
+venv/
+
+# Lokale Daten der App (gespeicherte Route, Feedback)
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# PyCharm
+.idea/
+
+# macOS
+.DS_Store
+
+#claude
+CLAUDE.md

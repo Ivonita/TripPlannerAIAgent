@@ -1,0 +1,1 @@
+"""POI-Suche über OpenStreetMap."""

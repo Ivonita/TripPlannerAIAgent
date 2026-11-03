@@ -1,0 +1,5 @@
+[browser]
+# Keine anonymen Nutzungsstatistiken an Streamlit senden
+# (sonst "Failed to fetch"-Fehler in der Browser-Konsole,
+# wenn webhooks.fivetran.com blockiert ist)
+gatherUsageStats = false
