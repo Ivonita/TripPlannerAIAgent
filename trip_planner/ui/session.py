@@ -64,15 +64,10 @@ def load_settings(saved: dict) -> None:
         st.session_state[f"setting_{key}"] = value
 
 
-def init_session_state() -> None:
+def apply_inputs(saved_inputs) -> None:
 
-    # Nur beim ersten Lauf einer Sitzung (z. B. nach einem Reload)
-    if "app_state_loaded" in st.session_state:
-        return
-
-    saved = app_state_store.load()
-
-    saved_inputs = saved.get("inputs")
+    # Gespeicherte Eingaben ins Formular übernehmen. Muss vor dem
+    # Rendern des Formulars laufen (beim Start oder in einem Callback)
     inputs = {
         **DEFAULT_INPUTS,
         **(saved_inputs if isinstance(saved_inputs, dict) else {})
@@ -103,6 +98,16 @@ def init_session_state() -> None:
     for key, value in inputs.items():
         st.session_state[f"input_{key}"] = value
 
+
+def init_session_state() -> None:
+
+    # Nur beim ersten Lauf einer Sitzung (z. B. nach einem Reload)
+    if "app_state_loaded" in st.session_state:
+        return
+
+    saved = app_state_store.load()
+
+    apply_inputs(saved.get("inputs"))
     load_settings(saved)
 
     st.session_state["plan"] = repair_plan(saved.get("plan"))

@@ -12,6 +12,7 @@ from trip_planner.errors import ItineraryParseError
 from trip_planner.feedback import feedback_store
 from trip_planner.planning.plans import plan_city_key
 from trip_planner.planning.refinement import compact_day, refine_plan, undo_last_change
+from trip_planner.ui.history_view import sync_history
 from trip_planner.ui.map_view import render_map
 from trip_planner.ui.session import agent_settings, persist_state
 from trip_planner.ui.trace_view import render_trace
@@ -245,6 +246,7 @@ def render_refinement(plan):
 
     st.session_state["plan"] = new_plan
     persist_state()
+    sync_history(new_plan)
     st.session_state["refine_done"] = True
 
     # Neu laden, damit die angepasste Reiseroute oben angezeigt wird
@@ -314,6 +316,7 @@ def render_plan(plan):
         if st.button(f"↩️ Letzte Anpassung rückgängig ({len(history)} ältere Versionen)"):
             st.session_state["plan"] = undo_last_change(plan)
             persist_state()
+            sync_history(st.session_state["plan"])
             st.rerun()
 
     col1, col2, col3, col4 = st.columns(4)

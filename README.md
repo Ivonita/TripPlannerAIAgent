@@ -65,6 +65,7 @@ Ein KI-Agent, der personalisierte Reiserouten plant. Er sucht echte Orte in **Op
 
 ### Robustheit
 - **Speichern:** Route, Eingaben und Einstellungen überleben Seiten-Reloads (`data/app_state.json`).
+- **Suchverlauf:** Jede erstellte Route landet in einer SQLite-Datenbank (`data/trips.db`). In der Seitenleiste unter „🕘 Letzte Suchen“ lassen sich frühere Routen samt Eingaben wieder laden oder löschen. Anpassungen an einer geladenen Route werden im Verlauf mitgespeichert.
 - **Fehler:** Verständliche Meldungen statt Abstürzen, siehe [Fehlerbehandlung](#fehlerbehandlung).
 
 ---
@@ -158,8 +159,9 @@ Streamlit öffnet die App im Browser, meist unter http://localhost:8501.
 4. **Anpassen:** Unter „✏️ Reiseroute anpassen“ einen Wunsch eingeben und „Gesamte Reiseroute“ oder „Nur Tag N“ wählen. Mit **↩️ Rückgängig** geht es zur vorherigen Version zurück.
 5. **Bewerten:** 👍 / 👎 an den Stopps verbessert künftige Routen für diese Stadt.
 6. **Exportieren:** „⬇️ Reiseroute als JSON herunterladen“.
+7. **Frühere Suchen:** In der Seitenleiste unter „🕘 Letzte Suchen“ mit 📂 eine frühere Route laden (Route und Formular werden ersetzt) oder mit 🗑️ aus dem Verlauf löschen.
 
-> **Hinweis:** „Generate Itinerary“ ersetzt die aktuelle Route samt ihrer Versionshistorie.
+> **Hinweis:** „Generate Itinerary“ ersetzt die angezeigte Route. Die vorherige bleibt im Suchverlauf erhalten.
 
 ---
 
@@ -185,8 +187,9 @@ Alles liegt lokal im Ordner `data/`, der beim ersten Speichern angelegt wird.
 |---|---|
 | `data/app_state.json` | Letzte Eingaben, Einstellungen und die aktuelle Route samt Versionen, gefundenen Orten und Tageszonen |
 | `data/feedback.jsonl` | Eine Zeile pro Bewertung: `ts`, `city_key`, `poi_id`, `poi_name`, `category`, `vote` |
+| `data/trips.db` | SQLite-Suchverlauf, Tabelle `searches`: `id`, `user_id`, `created_at`, `updated_at`, `destination`, `days`, `inputs` (JSON), `plan` (JSON, ganze Route) |
 
-Zum Zurücksetzen die jeweilige Datei löschen. Ist `app_state.json` beschädigt, startet die App trotzdem und verwirft die kaputte Route mit einem Hinweis.
+Zum Zurücksetzen die jeweilige Datei löschen. Ist `app_state.json` beschädigt, startet die App trotzdem und verwirft die kaputte Route mit einem Hinweis. Ist `trips.db` nicht lesbar, zeigt die Seitenleiste einen Hinweis, und neue Routen werden trotzdem angezeigt.
 
 ---
 
@@ -203,6 +206,7 @@ TripPlannerAIAgent/
 │   ├── text_utils.py          # Namen normalisieren, Stadtschlüssel
 │   ├── feedback.py            # FeedbackStore (👍/👎 als JSONL)
 │   ├── storage.py             # AppStateStore (app_state.json)
+│   ├── history.py             # SearchHistoryStore (Suchverlauf in trips.db, SQLite)
 │   ├── pois/                  # POI-Suche über OpenStreetMap
 │   │   ├── tags.py            #   Interessen → OSM-Tags, Ketten- und Kunstmuseum-Filter
 │   │   ├── overpass.py        #   Overpass-Abfrage
@@ -226,13 +230,14 @@ TripPlannerAIAgent/
 │       ├── app.py             #   Hauptseite: Formular und Ablauf
 │       ├── session.py         #   Session-State laden und speichern
 │       ├── sidebar.py         #   Einstellungen
+│       ├── history_view.py    #   Suchverlauf: laden, löschen, mitspeichern
 │       ├── plan_view.py       #   Route, Feedback, Vergleich, Anpassen
 │       ├── map_view.py        #   PyDeck-Karte
 │       └── trace_view.py      #   Execution Trace
 ├── requirements.txt           # Festgelegte Abhängigkeiten (pip freeze)
 ├── .env.local                 # OPENAI_API_KEY (nicht weitergeben)
 ├── .streamlit/config.toml     # Streamlit-Einstellungen
-├── data/                      # Gespeicherter Zustand und Feedback (wird angelegt)
+├── data/                      # Gespeicherter Zustand, Feedback und Suchverlauf (wird angelegt)
 ├── CLAUDE.md                  # Hinweise für Claude Code
 └── README.md
 ```
@@ -243,7 +248,7 @@ TripPlannerAIAgent/
 - **Klassen nur dort, wo sie Zustand bündeln:**
   - `TravelAgent` führt den Agent-Loop aus.
   - `ToolState` sammelt, was die Tools während eines Laufs finden.
-  - `FeedbackStore` und `AppStateStore` lesen und schreiben die Dateien.
+  - `FeedbackStore`, `AppStateStore` und `SearchHistoryStore` lesen und schreiben die Dateien.
   - Reiserouten bleiben JSON-artige dicts, weil sie direkt gespeichert und exportiert werden.
 
 ---
@@ -264,6 +269,7 @@ Häufig angepasste Konstanten. Die meisten stehen in `trip_planner/config.py`, `
 | `FAST_MODE_MAX_STEPS`, `FAST_MODE_TOOL_BUDGET` | Grenzen im Fast Mode |
 | `OPENAI_TIMEOUT_S`, `AGENT_TIMEOUT_S` | Zeitlimits |
 | `MAX_DAYS`, `MAX_HISTORY` | Maximale Reisedauer und Anzahl gespeicherter Versionen |
+| `HISTORY_DB_PATH`, `HISTORY_LIST_LIMIT` | Pfad der Suchverlauf-Datenbank und Anzahl der Einträge in der Seitenleiste |
 | `OSM_USER_AGENT` | User-Agent für OSM-Dienste. **Bitte eine echte Kontaktadresse eintragen**, das verlangen die Nutzungsrichtlinien von Nominatim und Overpass. |
 
 ---
@@ -300,7 +306,7 @@ Häufig angepasste Konstanten. Die meisten stehen in `trip_planner/config.py`, `
 - **Ungleiche Zonen:** Die Tageszonen können unterschiedlich viele Orte enthalten.
 - **Kosten:** Jeder Agenten-Lauf und jede Anpassung ruft die OpenAI API auf. Der Fast Mode reduziert die Zahl der Aufrufe.
 - **Feedback:** Jeder Klick zählt. Es gibt keine Begrenzung auf eine Stimme pro Person.
-- **Lokale Speicherung:** Alle Daten liegen nur lokal in `data/`. Es gibt keine Benutzerkonten.
+- **Lokale Speicherung:** Alle Daten liegen nur lokal in `data/`. Es gibt keine Benutzerkonten. Im Suchverlauf gehören alle Einträge dem Nutzer `local`. Die Spalte `user_id` ist schon vorbereitet, damit sich später ein Login ergänzen lässt.
 
 ---
 

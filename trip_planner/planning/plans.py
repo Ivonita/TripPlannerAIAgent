@@ -144,6 +144,8 @@ def repair_plan(plan) -> dict | None:
         "sources": [],
         "trace": [],
         "poi_count": 0,
+        # ID des Eintrags im Suchverlauf (None: nicht gespeichert)
+        "history_id": None,
         **plan,
         "created_at": str(plan.get("created_at") or ""),
         "itinerary": repaired

@@ -18,6 +18,12 @@ APP_STATE_PATH = DATA_DIR / "app_state.json"
 # Nutzer-Feedback zu POIs (Daumen hoch/runter)
 FEEDBACK_PATH = DATA_DIR / "feedback.jsonl"
 
+# Suchverlauf: jede erstellte Reiseroute in einer SQLite-Datenbank
+HISTORY_DB_PATH = DATA_DIR / "trips.db"
+
+# So viele frühere Suchen zeigt die Seitenleiste
+HISTORY_LIST_LIMIT = 20
+
 FEEDBACK_WEIGHTS = {
     "up": 0.25,
     "down": -0.35

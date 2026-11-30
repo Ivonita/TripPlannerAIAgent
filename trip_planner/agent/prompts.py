@@ -37,6 +37,7 @@ BASE_INSTRUCTIONS = """
       Tag 1 darf nur POIs mit zone 1 enthalten, Tag 2 nur POIs
       mit zone 2 usw. So liegen die Orte eines Tages nah beieinander.
     - Schreibe praktische Tipps aus Wikivoyage in "tips".
+    - keine freie Zeit. Es muss immer mindestens eine Empfehlung geben.
     """
 
 # Fast Mode: wenige, breite Tool-Aufrufe. Sonst gründlicher.

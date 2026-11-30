@@ -12,6 +12,7 @@ from trip_planner.geocoding import geocode_city
 from trip_planner.planning.inputs import clean_inputs, validate_inputs
 from trip_planner.planning.plans import generate_plan
 from trip_planner.pois.tags import INTEREST_TAGS
+from trip_planner.ui.history_view import record_search, render_history
 from trip_planner.ui.plan_view import render_plan, show_error
 from trip_planner.ui.session import (
     agent_settings,
@@ -28,8 +29,9 @@ def run() -> None:
 
     st.title("🧭 AI Travelplanner")
     st.caption(
-        "Personalisierte Reiserouten aus OpenStreetMap-Orten "
-        "und Wikivoyage-Wissen"
+        "Dein persönlicher AI-Reiseplaner für maßgeschneiderte Routen und einzigartige Erlebnisse."
+        # "Personalisierte Reiserouten aus OpenStreetMap-Orten "
+        # "und Wikivoyage-Wissen"
     )
 
     render_instructions()
@@ -42,6 +44,12 @@ def run() -> None:
         handle_submit()
 
     render_current_plan()
+
+    # Verlauf erst am Ende: so erscheint eine gerade erstellte Route
+    # schon in der Liste. Streamlit hängt ihn unten an die Seitenleiste
+    with st.sidebar:
+        st.divider()
+        render_history()
 
 
 def render_instructions() -> None:
@@ -106,7 +114,7 @@ def render_trip_form() -> bool:
             )
 
         return st.form_submit_button(
-            "Generate Itinerary",
+            "Reiseplan erstellen", #"Generate Itinerary",
             type="primary",
             width="stretch",
             help="Startet den Agenten. Im Fast Mode dauert das meist unter einer Minute."
@@ -132,13 +140,16 @@ def handle_submit() -> None:
         mode = "⚡ Fast Mode" if settings.fast_mode else "gründlicher Modus"
 
         with st.status(f"Agent arbeitet ({mode}) …", expanded=True) as status:
-            st.session_state["plan"] = generate_plan(
+            plan = generate_plan(
                 inputs,
                 settings,
                 on_progress=status.write
             )
 
             status.update(label="Reiseroute erstellt", state="complete", expanded=False)
+
+        record_search(plan)
+        st.session_state["plan"] = plan
 
     except Exception as error:
         show_error(error, "Die Reiseroute konnte nicht erstellt werden")
